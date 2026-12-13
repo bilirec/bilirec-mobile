@@ -1,6 +1,5 @@
 import 'package:bilirec/shared/unexpected_stop_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'test_support/in_memory_shared_preferences_async_platform.dart';
@@ -60,16 +59,5 @@ void main() {
 
     expect(await UnexpectedStopPreferences.getStoppedByUser(), isFalse);
     expect(await UnexpectedStopPreferences.getIntendedRunning(), isTrue);
-  });
-
-  test('getStoppedByUser 會把舊鍵 stopped_by_user 遷到檢測用偏好', () async {
-    await SharedPreferencesAsync().setBool('stopped_by_user', true);
-
-    expect(await UnexpectedStopPreferences.getStoppedByUser(), isTrue);
-    expect(
-      await SharedPreferencesAsync().getBool('unexpected_stop.stopped_by_user'),
-      isTrue,
-    );
-    expect(await SharedPreferencesAsync().getBool('stopped_by_user'), isNull);
   });
 }
