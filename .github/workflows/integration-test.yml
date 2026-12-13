@@ -31,11 +31,11 @@ jobs:
   warm-gradle-dependencies:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Maven Central rate limits the shared GitHub egress IPs. Serialize with
-    # build-apk in build-apk.yml so only one of them resolves dependencies from
-    # the network; the other restores the populated cache.
+    # Serialize with build-apk from the same push. Include the event and ref:
+    # GitHub keeps only one pending job per group and cancels the rest, so a
+    # release of this SHA must not share the queue with the push build.
     concurrency:
-      group: gradle-deps-${{ github.sha }}
+      group: gradle-deps-${{ github.event_name }}-${{ github.ref }}-${{ github.sha }}
       cancel-in-progress: false
 
     steps:
@@ -66,6 +66,18 @@ jobs:
 
       - name: Install Flutter dependencies
         run: flutter pub get
+
+      - name: Tune Gradle repository retries
+        shell: bash
+        run: |
+          props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          mkdir -p "$(dirname "$props")"
+          printf '%s\n' \
+            'systemProp.org.gradle.internal.repository.max.tentatives=6' \
+            'systemProp.org.gradle.internal.repository.initial.backoff=1000' \
+            'systemProp.org.gradle.internal.http.connectionTimeout=120000' \
+            'systemProp.org.gradle.internal.http.socketTimeout=120000' \
+            >> "$props"
 
       - name: Restore shared Gradle dependency cache
         uses: actions/cache@v4
