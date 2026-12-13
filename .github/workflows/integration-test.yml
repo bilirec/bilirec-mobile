@@ -61,6 +61,12 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Install Gradle init script
+        shell: bash
+        run: |
+          mkdir -p "$GRADLE_USER_HOME/init.d"
+          cp .github/scripts/gradle/androidx-test-pins.gradle "$GRADLE_USER_HOME/init.d/"
+
       - name: Build debug APK
         run: flutter build apk --debug
 
@@ -68,14 +74,41 @@ jobs:
         shell: bash
         run: find /home/runner/.gradle/caches/modules-2 -name '*.lock' -delete
 
+      - name: Report Gradle cache contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache=/home/runner/.gradle/caches/modules-2
+          echo "modules-2 total size: $(du -sh "$cache" | cut -f1)"
+          echo "artifact files: $(find "$cache/files-2.1" -type f | wc -l)"
+          echo "cached maven-metadata: $(find "$cache" -name 'maven-metadata*.xml' -type f | wc -l)"
+          echo "--- androidx.test resolved versions ---"
+          find "$cache/files-2.1" -maxdepth 3 -mindepth 3 -type d \
+            \( -path '*androidx.test/*' -o -path '*androidx.test.espresso/*' \) | sort
+
+      - name: Report resolved androidx.test versions
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== :app debugRuntimeClasspath ==="
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath \
+            | grep -E 'androidx\.test' || true
+          echo "=== :integration_test debugCompileClasspath ==="
+          ./gradlew :integration_test:dependencies --configuration debugCompileClasspath \
+            | grep -E 'androidx\.test' || true
+
+      - name: Pack Gradle modules cache
+        shell: bash
+        run: tar -C /home/runner/.gradle/caches -cf /home/runner/modules-2.tar modules-2
+
       - name: Upload Gradle modules cache
         uses: actions/upload-artifact@v4
         with:
           name: gradle-modules-2
-          path: /home/runner/.gradle/caches/modules-2
+          path: /home/runner/modules-2.tar
           retention-days: 1
           if-no-files-found: error
-          include-hidden-files: true
 
   integration-basic-functional-test:
     needs: warm-gradle-dependencies
@@ -108,7 +141,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: gradle-modules-2
-          path: /home/runner/.gradle/caches/modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Run Integration Functional Test on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -156,7 +195,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: gradle-modules-2
-          path: /home/runner/.gradle/caches/modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
@@ -221,7 +266,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: gradle-modules-2
-          path: /home/runner/.gradle/caches/modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
@@ -297,7 +348,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: gradle-modules-2
-          path: /home/runner/.gradle/caches/modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
@@ -373,7 +430,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: gradle-modules-2
-          path: /home/runner/.gradle/caches/modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug

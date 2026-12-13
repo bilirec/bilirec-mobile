@@ -1,0 +1,43 @@
+// CI-only Gradle init script.
+//
+// Flutter's integration_test plugin declares these dependencies with dynamic
+// versions:
+//   androidx.test:runner:1.2+
+//   androidx.test:rules:1.2+
+//   androidx.test.espresso:espresso-core:3.3+
+//
+// Gradle answers a dynamic selector by downloading maven-metadata.xml to
+// enumerate candidate versions. Every CI job that resolves them performs that
+// lookup, and when many jobs resolve at once Maven Central replies
+// 429 Too Many Requests.
+//
+// resolutionStrategy.force() does not help: it only decides which version wins
+// the conflict while the dynamic selector stays in the graph, so the lookup
+// still happens. useVersion replaces the selector, which removes it.
+//
+// The versions below are what the graph already selects, so the resolved
+// result does not change:
+//   - espresso-core:3.3.0 declares a dependency on runner:1.3.0, which outranks
+//     the 1.2.0 candidate that "1.2+" matches, so runner already resolved to
+//     1.3.0.
+//   - rules resolves to 1.2.0; nothing in the graph asks for higher.
+//   - espresso-core resolves to 3.3.0; "3.3+" only matches 3.3.x.
+//
+// This file is installed into $GRADLE_USER_HOME/init.d by CI so the
+// application's own Gradle build stays free of CI-specific workarounds.
+
+def pins = [
+    'androidx.test'         : ['runner': '1.3.0', 'rules': '1.2.0'],
+    'androidx.test.espresso': ['espresso-core': '3.3.0'],
+]
+
+gradle.allprojects { project ->
+    project.configurations.configureEach { configuration ->
+        configuration.resolutionStrategy.eachDependency { details ->
+            def pinned = pins[details.requested.group]?.get(details.requested.name)
+            if (pinned != null) {
+                details.useVersion(pinned)
+            }
+        }
+    }
+}

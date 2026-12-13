@@ -115,3 +115,9 @@ runs:
     - name: Install Flutter Dependencies
       shell: bash
       run: flutter pub get
+
+    - name: Install Gradle init script
+      shell: bash
+      run: |
+        mkdir -p "$GRADLE_USER_HOME/init.d"
+        cp .github/scripts/gradle/androidx-test-pins.gradle "$GRADLE_USER_HOME/init.d/"
