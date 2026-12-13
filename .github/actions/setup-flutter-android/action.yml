@@ -115,3 +115,20 @@ runs:
     - name: Install Flutter Dependencies
       shell: bash
       run: flutter pub get
+
+    - name: Tune Gradle repository retries
+      shell: bash
+      run: |
+        props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+        mkdir -p "$(dirname "$props")"
+        cat >> "$props" <<'EOF'
+        # GitHub runners share egress IPs, so Maven Central may reply 429 while
+        # several jobs resolve dependencies at the same time. Gradle 8.x does not
+        # retry HTTP 429 during dependency resolution by default; raise the retry
+        # budget and timeouts so a transient rate limit is not fatal.
+        # See https://github.com/gradle/gradle/issues/39083
+        systemProp.org.gradle.internal.repository.max.tentatives=6
+        systemProp.org.gradle.internal.repository.initial.backoff=1000
+        systemProp.org.gradle.internal.http.connectionTimeout=120000
+        systemProp.org.gradle.internal.http.socketTimeout=120000
+        EOF
