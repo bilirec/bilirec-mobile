@@ -28,7 +28,60 @@ env:
   perf_monitor_cpu_warn_percent: 50
 
 jobs:
+  warm-gradle-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.jdk_version }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.1"
+          cache: true
+
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.ndk_version }}
+          local-cache: true
+          link-to-sdk: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Drop Gradle lock files
+        shell: bash
+        run: find /home/runner/.gradle/caches/modules-2 -name '*.lock' -delete
+
+      - name: Pack Gradle modules cache
+        shell: bash
+        run: tar -C /home/runner/.gradle/caches -cf /home/runner/modules-2.tar modules-2
+
+      - name: Upload Gradle modules cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-modules-2
+          path: /home/runner/modules-2.tar
+          retention-days: 1
+          if-no-files-found: error
+
   integration-basic-functional-test:
+    needs: warm-gradle-dependencies
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -49,6 +102,22 @@ jobs:
           ndk_version: ${{ env.ndk_version }}
           profile: ${{ env.emulator_profile }}
           target: ${{ matrix.api_level == 29 && 'google_apis' || 'default' }}
+
+      - name: Replace stub Gradle modules cache
+        shell: bash
+        run: rm -rf /home/runner/.gradle/caches/modules-2
+
+      - name: Restore Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Run Integration Functional Test on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -71,6 +140,7 @@ jobs:
             exit $STATUS
 
   integration-android10-storage-test:
+    needs: warm-gradle-dependencies
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -86,6 +156,22 @@ jobs:
           ndk_version: ${{ env.ndk_version }}
           profile: ${{ env.emulator_profile }}
           target: google_apis
+
+      - name: Replace stub Gradle modules cache
+        shell: bash
+        run: rm -rf /home/runner/.gradle/caches/modules-2
+
+      - name: Restore Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
@@ -120,6 +206,7 @@ jobs:
             exit $STATUS
 
   integration-ffmpeg-test:
+    needs: warm-gradle-dependencies
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -140,6 +227,22 @@ jobs:
           ndk_version: ${{ env.ndk_version }}
           profile: ${{ env.emulator_profile }}
           target: ${{ matrix.api_level == 29 && 'google_apis' || 'default' }}
+
+      - name: Replace stub Gradle modules cache
+        shell: bash
+        run: rm -rf /home/runner/.gradle/caches/modules-2
+
+      - name: Restore Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
@@ -185,6 +288,7 @@ jobs:
           if-no-files-found: warn
 
   integration-service-toggle-stress-test:
+    needs: warm-gradle-dependencies
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -205,6 +309,22 @@ jobs:
           ndk_version: ${{ env.ndk_version }}
           profile: ${{ env.emulator_profile }}
           target: ${{ matrix.api_level == 29 && 'google_apis' || 'default' }}
+
+      - name: Replace stub Gradle modules cache
+        shell: bash
+        run: rm -rf /home/runner/.gradle/caches/modules-2
+
+      - name: Restore Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
@@ -250,6 +370,7 @@ jobs:
           if-no-files-found: warn
 
   integration-multi-room-recording-stress-test:
+    needs: warm-gradle-dependencies
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -270,6 +391,22 @@ jobs:
           ndk_version: ${{ env.ndk_version }}
           profile: ${{ env.emulator_profile }}
           target: ${{ matrix.api_level == 29 && 'google_apis' || 'default' }}
+
+      - name: Replace stub Gradle modules cache
+        shell: bash
+        run: rm -rf /home/runner/.gradle/caches/modules-2
+
+      - name: Restore Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-2
+          path: /home/runner
+
+      - name: Unpack Gradle modules cache
+        shell: bash
+        run: |
+          mkdir -p /home/runner/.gradle/caches
+          tar -C /home/runner/.gradle/caches -xf /home/runner/modules-2.tar
 
       - name: Pre-build Debug APK
         run: flutter build apk --debug
