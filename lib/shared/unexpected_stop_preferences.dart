@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String _intendedRunningKey = 'unexpected_stop.intended_running';
 const String _lastStartIdKey = 'unexpected_stop.last_start_id';
 const String _stoppedByUserKey = 'unexpected_stop.stopped_by_user';
-const String _legacyStoppedByUserKey = 'stopped_by_user';
 const String _promptMutedKey = 'unexpected_stop.prompt_muted';
 const String _promptConsumedStartIdKey =
     'unexpected_stop.prompt_consumed_start_id';
@@ -56,20 +55,10 @@ sealed class UnexpectedStopPreferences {
 
   static Future<void> setStoppedByUser(bool value) async {
     await _prefs.setBool(_stoppedByUserKey, value);
-    await _prefs.remove(_legacyStoppedByUserKey);
   }
 
   static Future<bool> getStoppedByUser() async {
-    final current = await _prefs.getBool(_stoppedByUserKey);
-    if (current != null) {
-      return current;
-    }
-    final legacy = await _prefs.getBool(_legacyStoppedByUserKey);
-    if (legacy == null) {
-      return false;
-    }
-    await setStoppedByUser(legacy);
-    return legacy;
+    return await _prefs.getBool(_stoppedByUserKey) ?? false;
   }
 
   static Future<void> setPromptMuted(bool value) async {
