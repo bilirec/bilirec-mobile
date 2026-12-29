@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String _outputDirKey = 'output_dir';
 const String _localeCodeKey = 'locale_code';
 const String _enableSsePushKey = 'enable_sse_push';
+const String _sseTokenKey = 'sse_token';
 const String _enableMetricsAlertsKey = 'enable_metrics_alerts';
 const String _enableAntiSleepKey = 'enable_antisleep';
 const String _enableAutoRunOnBootKey = 'enable_auto_run_on_boot';
@@ -59,6 +60,29 @@ sealed class Preferences {
   static Future<bool> getEnableSsePush() async {
     final prefs = _prefs;
     return await prefs.getBool(_enableSsePushKey) ?? false;
+  }
+
+  /// 後端在整個行程生命週期內只認啟動當下拿到的那組 SSE token。
+  /// 前景任務重啟時重用同一組，才不會出現 401。
+  static Future<String?> getSseToken() async {
+    final prefs = _prefs;
+    final token = (await prefs.getString(_sseTokenKey))?.trim() ?? '';
+    return token.isEmpty ? null : token;
+  }
+
+  static Future<void> setSseToken(String token) async {
+    final prefs = _prefs;
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) {
+      await prefs.remove(_sseTokenKey);
+      return;
+    }
+    await prefs.setString(_sseTokenKey, trimmed);
+  }
+
+  static Future<void> clearSseToken() async {
+    final prefs = _prefs;
+    await prefs.remove(_sseTokenKey);
   }
 
   static Future<void> setEnableMetricsAlerts(bool value) async {

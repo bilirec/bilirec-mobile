@@ -50,7 +50,7 @@ class BilirecTaskHandler extends TaskHandler {
       final saved = await Preferences.getOutputDir() ?? '';
       outputDir = saved.isNotEmpty ? saved : null;
       _sseEnabled = await Preferences.getEnableSsePush();
-      _sseToken = _sseEnabled ? generateSseToken() : null;
+      _sseToken = _sseEnabled ? await loadOrCreateSseToken() : null;
       _metricsAlertsEnabled = await Preferences.getEnableMetricsAlerts();
       _antiSleepEnabled = await Preferences.getEnableAntiSleep();
       _managedEnvironmentSettings =
@@ -260,10 +260,15 @@ class BilirecTaskHandler extends TaskHandler {
         '[STOP/TASK][$opId] after _sseHandler.stop() (${sw.elapsedMilliseconds}ms)');
     if (_nativeStarted) {
       debugLog('[STOP/TASK][$opId] before BilirecService.stop()');
-      await BilirecService.stop();
+      final stopResult = await BilirecService.stop();
       _nativeStarted = false;
       debugLog(
-          '[STOP/TASK][$opId] after BilirecService.stop() (${sw.elapsedMilliseconds}ms)');
+          '[STOP/TASK][$opId] after BilirecService.stop() (${sw.elapsedMilliseconds}ms) result=$stopResult');
+      // 後端已確實停止，這組 token 再也不會被認可；下次完整啟動重新產生。
+      // stop 失敗時保留，避免新 isolate 換 token 而舊後端仍在跑。
+      if (stopResult == 0) {
+        await Preferences.clearSseToken();
+      }
     }
     if (_antiSleepEnabled) {
       debugLog('[STOP/TASK][$opId] before _networkLockService.stop()');

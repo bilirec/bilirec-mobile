@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:bilirec/l10n/app_localizations.dart';
 import 'package:bilirec/shared/backend_base_uri.dart';
 import 'package:bilirec/shared/debugger.dart';
+import 'package:bilirec/shared/preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 const String sseEventChannelId = 'bilirec_sse_event';
@@ -27,7 +28,20 @@ AndroidNotificationChannel sseEventChannel(AppLocalizations l10n) {
 // AlarmManager pending intent registered under the id.
 const int _sseNotificationId = 4000;
 
-String generateSseToken() {
+/// 後端在行程存活期間只認啟動時拿到的那組 token（已在跑時再呼叫 native
+/// Start() 不會套用新值）。所以前景任務重啟要重用同一組，否則每 3 秒 401。
+Future<String> loadOrCreateSseToken() async {
+  final existing = await Preferences.getSseToken();
+  if (existing != null) return existing;
+  final token = _generateSseToken();
+  await Preferences.setSseToken(token);
+  return token;
+}
+
+/// token 不符時重試沒有意義，只會每 3 秒打一次 401。
+bool shouldReconnectAfterSseStatus(int statusCode) => statusCode != 401;
+
+String _generateSseToken() {
   final random = Random.secure();
   final bytes = Uint8List.fromList(
     List<int>.generate(24, (_) => random.nextInt(256)),
@@ -167,7 +181,12 @@ class BilirecSseHandler {
 
       final res = await req.close().timeout(const Duration(seconds: 8));
       if (res.statusCode < 200 || res.statusCode >= 300) {
-        _scheduleReconnect();
+        // 401 代表 token 對不上，重試只會一直打同一個錯。
+        debugLog('SSE 連線被拒絕，狀態碼: ${res.statusCode}');
+        await res.drain<void>();
+        if (shouldReconnectAfterSseStatus(res.statusCode)) {
+          _scheduleReconnect();
+        }
         return;
       }
 
