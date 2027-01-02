@@ -485,7 +485,7 @@ Future<Map<int, String>> fetchRecordStatuses(
         .timeout(const Duration(seconds: 6));
     request.headers.contentType = ContentType.json;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    request.write(jsonEncode({'roomIDs': roomIds}));
+    request.write(jsonEncode({'room_ids': roomIds}));
     final response = await request.close().timeout(const Duration(seconds: 12));
     final payload = await readJsonResponse(response);
 
@@ -513,7 +513,7 @@ Future<Map<int, Map<String, dynamic>>> fetchRecordStats(
         .timeout(const Duration(seconds: 6));
     request.headers.contentType = ContentType.json;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    request.write(jsonEncode({'roomIDs': roomIds}));
+    request.write(jsonEncode({'room_ids': roomIds}));
     final response = await request.close().timeout(const Duration(seconds: 12));
     final payload = await readJsonResponse(response);
 
